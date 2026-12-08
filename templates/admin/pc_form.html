@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{# Used by both Add PC (pc is None) and Edit PC (pc is the PC being edited) #}
+
+{% block title %}{{ 'Edit PC' if pc else 'Add PC' }} - PothosPCs{% endblock %}
+
+{% block content %}
+
+<div class="account-layout">
+
+    {% set active = 'admin_pcs' if pc else 'admin_add_pc' %}
+    {% include 'account_sidebar.html' %}
+
+    <main class="account-content">
+
+        {% if pc %}
+            <a href="{{ url_for('admin.pcs') }}" class="small text-muted text-decoration-none">
+                &larr; All PCs
+            </a>
+            <h2 class="mt-2">Edit PC #{{ pc.pc_ID }}</h2>
+
+            {% if pc.order_ID %}
+                <div class="alert alert-warning" style="max-width: 650px;">
+                    This PC was sold in order #{{ pc.order_ID }}. Changes will
+                    also show in the customer's order history.
+                </div>
+            {% endif %}
+        {% else %}
+            <h2>Add PC</h2>
+        {% endif %}
+
+        {% if error %}
+            <div class="alert alert-danger" style="max-width: 650px;">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <form method="POST" enctype="multipart/form-data" style="max-width: 650px;">
+
+            <div class="mb-3">
+                <label class="form-label">Model Name *</label>
+                <input type="text" name="model_name" class="form-control"
+                       maxlength="150" value="{{ form.model_name }}" required>
+            </div>
+
+            <div class="row">
+                <div class="col-sm-6 mb-3">
+                    <label class="form-label">Price ($) *</label>
+                    <input type="number" name="price" class="form-control"
+                           min="0.01" step="0.01" value="{{ form.price }}" required>
+                </div>
+
+                <div class="col-sm-6 mb-3">
+                    <label class="form-label">Type *</label>
+                    <input type="text" name="type" class="form-control"
+                           maxlength="50" placeholder="e.g. Gaming, Workstation"
+                           value="{{ form.type }}" required>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Specs *</label>
+                <input type="text" name="specs" class="form-control"
+                       placeholder="e.g. AMD Ryzen 7, 32GB RAM, NVIDIA RTX 4070"
+                       value="{{ form.specs }}" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Description *</label>
+                <textarea name="description" class="form-control" rows="4"
+                          required>{{ form.description }}</textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Promo Text</label>
+                <input type="text" name="promo_text" class="form-control"
+                       maxlength="255" value="{{ form.promo_text }}">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Image</label>
+
+                {% if pc and pc.image %}
+                    <div class="admin-pc-thumb mb-2">
+                        {% include 'pc_image.html' %}
+                    </div>
+                {% endif %}
+
+                <input type="file" name="image" class="form-control"
+                       accept=".png,.jpg,.jpeg,.webp">
+                <div class="form-text">
+                    PNG, JPG or WEBP, up to 5 MB.
+                    {% if pc and pc.image %}Leave empty to keep the current image.{% endif %}
+                </div>
+            </div>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="is_featured"
+                       value="1" id="is_featured"
+                       {% if form.is_featured %}checked{% endif %}>
+                <label class="form-check-label" for="is_featured">
+                    Feature on the home page
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-dark px-4">
+                {{ 'Save Changes' if pc else 'Add PC' }}
+            </button>
+
+        </form>
+
+    </main>
+
+</div>
+
+{% endblock %}
