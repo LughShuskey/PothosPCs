@@ -10,7 +10,7 @@ PAYMENT_METHODS = ["Credit Card", "Debit Card", "PayPal"]
 
 
 def get_cart_pcs(cursor):
-    """Return the unsold PCs in the session cart, in the order they were added."""
+    """Return the PCs in the session cart, in the order they were added."""
     cart_ids = session.get("cart", [])
 
     if not cart_ids:
@@ -21,13 +21,13 @@ def get_cart_pcs(cursor):
     cursor.execute(f"""
         SELECT pc_ID, model_name, price, specs, image
         FROM PC
-        WHERE pc_ID IN ({placeholders}) AND order_ID IS NULL
+        WHERE pc_ID IN ({placeholders})
     """, tuple(cart_ids))
 
     pcs = cursor.fetchall()
     pcs.sort(key=lambda pc: cart_ids.index(pc["pc_ID"]))
 
-    # Drop any PCs that were sold since they were added
+    # Remove any PCs that no longer exist in the database
     session["cart"] = [pc["pc_ID"] for pc in pcs]
 
     return pcs
@@ -103,33 +103,34 @@ def checkout():
             error = "Please choose a payment method."
 
         else:
-            cursor.execute("""
-                INSERT INTO Orders
-                (order_date, total_price, payment_method, customer_ID)
-                VALUES (%s, %s, %s, %s)
-            """, (
-                date.today(),
-                total,
-                payment_method,
-                session["customer_id"]
-            ))
+            try:
+                # Create the order
+                cursor.execute("""
+                    INSERT INTO Orders
+                    (order_date, total_price, payment_method, customer_ID)
+                    VALUES (%s, %s, %s, %s)
+                """, (
+                    date.today(),
+                    total,
+                    payment_method,
+                    session["customer_id"]
+                ))
 
-            order_id = cursor.lastrowid
-            pc_ids = [pc["pc_ID"] for pc in pcs]
-            placeholders = ", ".join(["%s"] * len(pc_ids))
+                order_id = cursor.lastrowid
 
-            # Only claim PCs that are still unsold
-            cursor.execute(f"""
-                UPDATE PC
-                SET order_ID = %s
-                WHERE pc_ID IN ({placeholders}) AND order_ID IS NULL
-            """, (order_id, *pc_ids))
+                # Record each PC purchased in OrderItem
+                for pc in pcs:
+                    cursor.execute("""
+                        INSERT INTO OrderItem
+                        (order_ID, pc_ID, quantity, unit_price)
+                        VALUES (%s, %s, %s, %s)
+                    """, (
+                        order_id,
+                        pc["pc_ID"],
+                        1,
+                        pc["price"]
+                    ))
 
-            if cursor.rowcount != len(pc_ids):
-                connection.rollback()
-                error = "Some items in your cart were just sold. Please review your cart."
-
-            else:
                 connection.commit()
                 session["cart"] = []
 
@@ -137,6 +138,10 @@ def checkout():
                 connection.close()
 
                 return redirect(url_for("cart.order_confirmation", order_id=order_id))
+
+            except Exception:
+                connection.rollback()
+                error = "There was a problem placing your order. Please try again."
 
     cursor.close()
     connection.close()
@@ -176,10 +181,13 @@ def order_confirmation(order_id):
         connection.close()
         abort(404)
 
+    # Retrieve the PCs through OrderItem
     cursor.execute("""
-        SELECT pc_ID, model_name, price, specs, image
-        FROM PC
-        WHERE order_ID = %s
+        SELECT PC.pc_ID, PC.model_name, PC.specs, PC.image,
+               OrderItem.quantity, OrderItem.unit_price
+        FROM PC, OrderItem
+        WHERE PC.pc_ID = OrderItem.pc_ID
+        AND OrderItem.order_ID = %s
     """, (order_id,))
 
     pcs = cursor.fetchall()

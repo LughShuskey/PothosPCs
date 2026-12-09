@@ -12,10 +12,11 @@ def home():
     if connection:
         cursor = connection.cursor(dictionary=True)
 
+    
         cursor.execute("""
             SELECT pc_ID, model_name, price, specs, type
             FROM PC
-            WHERE order_ID IS NULL
+            WHERE is_featured = TRUE
         """)
 
         pcs = cursor.fetchall()

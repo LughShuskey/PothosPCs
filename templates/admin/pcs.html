@@ -1,0 +1,101 @@
+
+{% extends "base.html" %}
+
+{% block title %}All PCs - PothosPCs{% endblock %}
+
+{% block content %}
+
+<div class="account-layout">
+
+    {% set active = 'admin_pcs' %}
+    {% include 'account_sidebar.html' %}
+
+    <main class="account-content">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="mb-0">All PCs</h2>
+
+            <a href="{{ url_for('admin.add_pc') }}" class="btn btn-dark btn-sm">
+                + Add PC
+            </a>
+        </div>
+
+        <p class="text-muted">
+            Manage the PC models available in your store.
+        </p>
+
+        <div class="table-responsive">
+            <table class="table align-middle">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th></th>
+                        <th>Model</th>
+                        <th>Type</th>
+                        <th>Price</th>
+                        <th>Featured</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for pc in pcs %}
+
+                    <tr>
+                        <td>{{ pc.pc_ID }}</td>
+
+                        <td>
+                            <div class="admin-pc-thumb">
+                                {% include 'pc_image.html' %}
+                            </div>
+                        </td>
+
+                        <td>
+                            <a href="{{ url_for('products.pc_details', pc_id=pc.pc_ID) }}"
+                               class="text-reset">
+                                {{ pc.model_name }}
+                            </a>
+                        </td>
+
+                        <td>{{ pc.type }}</td>
+
+                        <td>${{ "%.2f"|format(pc.price) }}</td>
+
+                        <td>
+                            {% if pc.is_featured %}
+                                <span class="badge bg-dark">Featured</span>
+                            {% else %}
+                                <span class="text-muted">No</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            <a href="{{ url_for('admin.edit_pc', pc_id=pc.pc_ID) }}"
+                               class="btn btn-sm btn-outline-dark">
+                                Edit
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">
+                            No PCs found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+        </div>
+
+    </main>
+
+</div>
+
+{% endblock %}
