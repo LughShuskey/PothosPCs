@@ -16,6 +16,9 @@ admin = Blueprint("admin", __name__)
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
 
+# =========================
+# ADMIN ACCESS CONTROL
+# =========================
 
 def admin_required(view_function):
     @wraps(view_function)
@@ -43,7 +46,7 @@ def admin_required(view_function):
         cursor.close()
         connection.close()
 
-        # Make sure the employee still exists and has an authorized role
+        # Only Managers and Administrators can access the admin area
         allowed_roles = ["Manager", "Administrator"]
 
         if employee is None or employee["role"].strip().casefold() not in [
@@ -56,9 +59,7 @@ def admin_required(view_function):
 
         return view_function(*args, **kwargs)
 
-    wrapped_view.__name__ = view_function.__name__
     return wrapped_view
-
 
 
 # =========================
@@ -82,7 +83,7 @@ def pcs():
     connection = get_db_connection()
 
     if connection is None:
-        return "<h1>Database connection failed!</h1>"
+        abort(503)
 
     cursor = connection.cursor(dictionary=True)
 
@@ -97,10 +98,7 @@ def pcs():
     cursor.close()
     connection.close()
 
-    return render_template(
-        "admin/pcs.html",
-        pcs=all_pcs
-    )
+    return render_template("admin/pcs.html", pcs=all_pcs)
 
 
 # =========================
@@ -126,7 +124,6 @@ def add_pc():
                 error = "Could not connect to the database."
 
             else:
-
                 image_filename = save_image(image) if image else None
 
                 cursor = connection.cursor()
@@ -176,7 +173,7 @@ def edit_pc(pc_id):
     connection = get_db_connection()
 
     if connection is None:
-        return "<h1>Database connection failed!</h1>"
+        abort(503)
 
     cursor = connection.cursor(dictionary=True)
 
@@ -255,7 +252,6 @@ def edit_pc(pc_id):
         form=form,
         pc=pc
     )
-
 
 
 # =========================

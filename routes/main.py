@@ -4,15 +4,16 @@ from db import get_db_connection
 
 main = Blueprint("main", __name__)
 
+
 @main.route("/")
 def home():
+
     connection = get_db_connection()
     pcs = []
 
     if connection:
         cursor = connection.cursor(dictionary=True)
 
-    
         cursor.execute("""
             SELECT pc_ID, model_name, price, specs, type
             FROM PC
@@ -29,6 +30,7 @@ def home():
 
 @main.route("/test-db")
 def test_db():
+
     connection = get_db_connection()
 
     if connection is None:

@@ -11,7 +11,7 @@ app = Flask(__name__)
 
 app.secret_key = "4d9f0017953cca3d9ef11636adeb01bd0151f9b270cceb7075ca05caee7aca43"
 
-# Maximum upload size for PC images (5 MB)
+# Cap upload size (PC images in the admin "Add PC" form)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 # Register Blueprints
@@ -21,7 +21,6 @@ app.register_blueprint(customers)
 app.register_blueprint(cart)
 app.register_blueprint(admin, url_prefix="/admin")
 app.register_blueprint(employees)
-
 
 if __name__ == "__main__":
     app.run(debug=True)
