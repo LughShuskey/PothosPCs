@@ -1,3 +1,4 @@
+
 import os
 import uuid
 from decimal import Decimal, InvalidOperation
@@ -7,6 +8,7 @@ from flask import (
     Blueprint, render_template, request, redirect, url_for, session, abort,
     current_app
 )
+
 from db import get_db_connection
 
 admin = Blueprint("admin", __name__)
@@ -14,46 +16,55 @@ admin = Blueprint("admin", __name__)
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
 
-def admin_required(view):
-    """Only let logged-in admins through.
+# =========================
+# ADMIN ACCESS CONTROL
+# =========================
 
-    The admin flag is re-checked in the database on every request, so
-    removing someone's admin rights takes effect right away.
-    """
+def admin_required(view_function):
+    @wraps(view_function)
+    def wrapped_view(*args, **kwargs):
 
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-
-        if "customer_id" not in session:
-            return redirect(url_for("customers.login", next=request.path))
+        # Make sure an employee is logged in
+        if "employee_id" not in session:
+            return redirect(url_for("employees.login"))
 
         connection = get_db_connection()
 
         if connection is None:
-            return "<h1>Database connection failed!</h1>"
+            abort(503)
 
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute(
-            "SELECT is_admin FROM Customer WHERE customer_ID = %s",
-            (session["customer_id"],)
-        )
+        cursor.execute("""
+            SELECT role
+            FROM Employee
+            WHERE emp_ID = %s
+        """, (session["employee_id"],))
 
-        customer = cursor.fetchone()
+        employee = cursor.fetchone()
 
         cursor.close()
         connection.close()
 
-        is_admin = bool(customer and customer["is_admin"])
-        session["is_admin"] = is_admin
+        # Only Managers and Administrators can access the admin area
+        allowed_roles = ["Manager", "Administrator"]
 
-        if not is_admin:
+        if employee is None or employee["role"].strip().casefold() not in [
+            role.casefold() for role in allowed_roles
+        ]:
+            session.clear()
             abort(403)
 
-        return view(*args, **kwargs)
+        session["employee_role"] = employee["role"]
 
-    return wrapped
+        return view_function(*args, **kwargs)
 
+    return wrapped_view
+
+
+# =========================
+# ADMIN DASHBOARD
+# =========================
 
 @admin.route("/")
 @admin_required
@@ -61,36 +72,25 @@ def dashboard():
     return render_template("admin/dashboard.html")
 
 
+# =========================
+# VIEW ALL PCS
+# =========================
+
 @admin.route("/pcs")
 @admin_required
 def pcs():
-    status = request.args.get("status", "all")
-
-    filters = {
-        "all": "",
-        "available": "WHERE p.order_ID IS NULL",
-        "sold": "WHERE p.order_ID IS NOT NULL",
-    }
-
-    if status not in filters:
-        status = "all"
 
     connection = get_db_connection()
 
     if connection is None:
-        return "<h1>Database connection failed!</h1>"
+        abort(503)
 
     cursor = connection.cursor(dictionary=True)
 
-    cursor.execute(f"""
-        SELECT
-            p.pc_ID, p.model_name, p.type, p.price, p.image, p.is_featured,
-            p.order_ID, o.order_date, c.first_Name, c.last_Name
-        FROM PC p
-        LEFT JOIN Orders o ON o.order_ID = p.order_ID
-        LEFT JOIN Customer c ON c.customer_ID = o.customer_ID
-        {filters[status]}
-        ORDER BY p.order_ID IS NOT NULL, p.pc_ID
+    cursor.execute("""
+        SELECT pc_ID, model_name, type, price, image, is_featured
+        FROM PC
+        ORDER BY pc_ID
     """)
 
     all_pcs = cursor.fetchall()
@@ -98,8 +98,12 @@ def pcs():
     cursor.close()
     connection.close()
 
-    return render_template("admin/pcs.html", pcs=all_pcs, status=status)
+    return render_template("admin/pcs.html", pcs=all_pcs)
 
+
+# =========================
+# ADD A PC
+# =========================
 
 @admin.route("/pcs/new", methods=["GET", "POST"])
 @admin_required
@@ -113,6 +117,7 @@ def add_pc():
         form, price, image, error = read_pc_form()
 
         if error is None:
+
             connection = get_db_connection()
 
             if connection is None:
@@ -125,8 +130,8 @@ def add_pc():
 
                 cursor.execute("""
                     INSERT INTO PC
-                    (model_name, price, specs, type, promo_text, description,
-                     image, is_featured)
+                    (model_name, price, specs, type, promo_text,
+                     description, image, is_featured)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """, (
                     form["model_name"],
@@ -145,10 +150,21 @@ def add_pc():
                 cursor.close()
                 connection.close()
 
-                return redirect(url_for("products.pc_details", pc_id=pc_id))
+                return redirect(
+                    url_for("products.pc_details", pc_id=pc_id)
+                )
 
-    return render_template("admin/pc_form.html", error=error, form=form, pc=None)
+    return render_template(
+        "admin/pc_form.html",
+        error=error,
+        form=form,
+        pc=None
+    )
 
+
+# =========================
+# EDIT A PC
+# =========================
 
 @admin.route("/pcs/<int:pc_id>/edit", methods=["GET", "POST"])
 @admin_required
@@ -157,13 +173,13 @@ def edit_pc(pc_id):
     connection = get_db_connection()
 
     if connection is None:
-        return "<h1>Database connection failed!</h1>"
+        abort(503)
 
     cursor = connection.cursor(dictionary=True)
 
     cursor.execute("""
         SELECT pc_ID, model_name, price, specs, type, promo_text,
-               description, image, is_featured, order_ID
+               description, image, is_featured
         FROM PC
         WHERE pc_ID = %s
     """, (pc_id,))
@@ -177,7 +193,6 @@ def edit_pc(pc_id):
 
     error = None
 
-    # Start the form filled in with the PC's current details
     form = {
         "model_name": pc["model_name"],
         "price": f"{pc['price']:.2f}",
@@ -193,13 +208,20 @@ def edit_pc(pc_id):
         form, price, image, error = read_pc_form()
 
         if error is None:
-            # Keep the current image unless a new one was uploaded
-            image_filename = save_image(image) if image else pc["image"]
+
+            image_filename = (
+                save_image(image) if image else pc["image"]
+            )
 
             cursor.execute("""
                 UPDATE PC
-                SET model_name = %s, price = %s, specs = %s, type = %s,
-                    promo_text = %s, description = %s, image = %s,
+                SET model_name = %s,
+                    price = %s,
+                    specs = %s,
+                    type = %s,
+                    promo_text = %s,
+                    description = %s,
+                    image = %s,
                     is_featured = %s
                 WHERE pc_ID = %s
             """, (
@@ -224,69 +246,20 @@ def edit_pc(pc_id):
     cursor.close()
     connection.close()
 
-    return render_template("admin/pc_form.html", error=error, form=form, pc=pc)
-
-
-@admin.route("/users")
-@admin_required
-def users():
-    connection = get_db_connection()
-
-    if connection is None:
-        return "<h1>Database connection failed!</h1>"
-
-    cursor = connection.cursor(dictionary=True)
-
-    cursor.execute("""
-        SELECT customer_ID, first_Name, last_Name, email, phone, is_admin
-        FROM Customer
-        ORDER BY customer_ID
-    """)
-
-    customers = cursor.fetchall()
-
-    cursor.close()
-    connection.close()
-
-    return render_template("admin/users.html", customers=customers)
-
-
-@admin.route("/users/<int:customer_id>/admin", methods=["POST"])
-@admin_required
-def set_admin(customer_id):
-
-    # Admins can't change their own role, so nobody locks themselves out
-    if customer_id == session["customer_id"]:
-        abort(400)
-
-    make_admin = request.form.get("is_admin") == "1"
-
-    connection = get_db_connection()
-
-    if connection is None:
-        return "<h1>Database connection failed!</h1>"
-
-    cursor = connection.cursor()
-
-    cursor.execute(
-        "UPDATE Customer SET is_admin = %s WHERE customer_ID = %s",
-        (make_admin, customer_id)
+    return render_template(
+        "admin/pc_form.html",
+        error=error,
+        form=form,
+        pc=pc
     )
 
-    connection.commit()
 
-    cursor.close()
-    connection.close()
-
-    return redirect(url_for("admin.users"))
-
+# =========================
+# PC FORM VALIDATION
+# =========================
 
 def read_pc_form():
-    """Read and check the Add/Edit PC form.
 
-    Returns (form, price, image, error). `image` is None when no file was
-    chosen, and `error` is None when everything is valid.
-    """
     form = {
         "model_name": request.form.get("model_name", "").strip(),
         "price": request.form.get("price", "").strip(),
@@ -307,7 +280,14 @@ def read_pc_form():
     except InvalidOperation:
         price = None
 
-    required = ["model_name", "price", "type", "specs", "description"]
+    required = [
+        "model_name",
+        "price",
+        "type",
+        "specs",
+        "description"
+    ]
+
     error = None
 
     if not all(form[field] for field in required):
@@ -322,6 +302,10 @@ def read_pc_form():
     return form, price, image, error
 
 
+# =========================
+# IMAGE UPLOAD FUNCTIONS
+# =========================
+
 def image_extension(filename):
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
@@ -331,8 +315,20 @@ def allowed_image(filename):
 
 
 def save_image(image):
-    """Save an uploaded image to static/images/ and return its filename."""
-    # Name files by a random ID so uploads never overwrite each other
-    filename = f"{uuid.uuid4().hex}.{image_extension(image.filename)}"
-    image.save(os.path.join(current_app.static_folder, "images", filename))
+    """Save an uploaded image to static/images/."""
+
+    filename = (
+        f"{uuid.uuid4().hex}.{image_extension(image.filename)}"
+    )
+
+    image_folder = os.path.join(
+        current_app.static_folder,
+        "images"
+    )
+
+    # Create the folder if it does not already exist
+    os.makedirs(image_folder, exist_ok=True)
+
+    image.save(os.path.join(image_folder, filename))
+
     return filename

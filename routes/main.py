@@ -4,8 +4,10 @@ from db import get_db_connection
 
 main = Blueprint("main", __name__)
 
+
 @main.route("/")
 def home():
+
     connection = get_db_connection()
     pcs = []
 
@@ -15,7 +17,7 @@ def home():
         cursor.execute("""
             SELECT pc_ID, model_name, price, specs, type
             FROM PC
-            WHERE order_ID IS NULL AND is_featured = TRUE
+            WHERE is_featured = TRUE
         """)
 
         pcs = cursor.fetchall()
@@ -28,6 +30,7 @@ def home():
 
 @main.route("/test-db")
 def test_db():
+
     connection = get_db_connection()
 
     if connection is None:

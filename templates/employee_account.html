@@ -1,0 +1,59 @@
+
+{% extends "base.html" %}
+
+{% block title %}Employee Account | PothosPCs{% endblock %}
+
+{% block content %}
+
+<section class="container py-5">
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7">
+
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+
+                    <h2 class="mb-4">Employee Account</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label text-muted">First Name</label>
+                        <p class="form-control-plaintext fw-bold">
+                            {{ employee.first_name }}
+                        </p>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-muted">Last Name</label>
+                        <p class="form-control-plaintext fw-bold">
+                            {{ employee.last_name }}
+                        </p>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-muted">Email Address</label>
+                        <p class="form-control-plaintext fw-bold">
+                            {{ employee.email }}
+                        </p>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label text-muted">Employee Role</label>
+                        <p class="form-control-plaintext fw-bold">
+                            {{ employee.role }}
+                        </p>
+                    </div>
+
+                    <a href="{{ url_for('admin.dashboard') }}"
+                       class="btn btn-dark">
+                        Return to Dashboard
+                    </a>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

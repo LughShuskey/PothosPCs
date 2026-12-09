@@ -61,7 +61,7 @@ def register():
 
                     session["customer_id"] = cursor.lastrowid
                     session["customer_name"] = first_name
-                    session["is_admin"] = False
+
                     success = "Your account was created successfully!"
 
                 cursor.close()
@@ -96,7 +96,7 @@ def login():
             cursor = connection.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT customer_ID, first_Name, last_Name, password, is_admin
+                SELECT customer_ID, first_Name, last_Name, password
                 FROM Customer
                 WHERE email = %s
             """, (email,))
@@ -108,9 +108,10 @@ def login():
 
             if customer and check_password_hash(customer["password"], password):
 
+                session.clear()
+
                 session["customer_id"] = customer["customer_ID"]
                 session["customer_name"] = customer["first_Name"]
-                session["is_admin"] = bool(customer["is_admin"])
 
                 # Send the customer back to where they were (e.g. checkout)
                 next_page = request.args.get("next", "")
@@ -136,6 +137,7 @@ def logout():
 
 @customers.route("/account")
 def account():
+
     if "customer_id" not in session:
         return redirect(url_for("customers.login", next=request.path))
 
@@ -166,6 +168,7 @@ def account():
 
 @customers.route("/account/orders")
 def account_orders():
+
     if "customer_id" not in session:
         return redirect(url_for("customers.login", next=request.path))
 
@@ -176,20 +179,22 @@ def account_orders():
 
     cursor = connection.cursor(dictionary=True)
 
+    # Retrieve the customer's orders and the PCs purchased
     cursor.execute("""
-        SELECT
-            o.order_ID,
-            o.order_date,
-            o.total_price,
-            o.payment_method,
-            p.pc_ID,
-            p.model_name,
-            p.price,
-            p.image
-        FROM Orders o
-        LEFT JOIN PC p ON p.order_ID = o.order_ID
-        WHERE o.customer_ID = %s
-        ORDER BY o.order_date DESC
+        SELECT Orders.order_ID,
+               Orders.order_date,
+               Orders.total_price,
+               Orders.payment_method,
+               PC.pc_ID,
+               PC.model_name,
+               PC.image,
+               OrderItem.quantity,
+               OrderItem.unit_price
+        FROM Orders, OrderItem, PC
+        WHERE Orders.order_ID = OrderItem.order_ID
+        AND OrderItem.pc_ID = PC.pc_ID
+        AND Orders.customer_ID = %s
+        ORDER BY Orders.order_date DESC
     """, (session["customer_id"],))
 
     orders = cursor.fetchall()

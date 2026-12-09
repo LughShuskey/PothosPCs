@@ -4,7 +4,7 @@
 
         <!-- LOGO -->
         <a class="navbar-brand fw-bold" href="{{ url_for('main.home') }}">
-            PC STORE
+            Pothos PCs
         </a>
 
         <!-- MOBILE MENU BUTTON -->
@@ -32,25 +32,52 @@
                     </a>
                 </li>
 
-                {% if session.customer_id %}
+                {% if session.employee_id %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('employees.account') }}">
+                            Account
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('customers.account') }}">Account</a>
-                </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('admin.dashboard') }}">
+                            Dashboard
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('customers.logout') }}">Logout</a>
-                </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('employees.logout') }}">
+                            Logout
+                        </a>
+                    </li>
+
+                {% elif session.customer_id %}
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('customers.account') }}">
+                            Account
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('customers.logout') }}">
+                            Logout
+                        </a>
+                    </li>
 
                 {% else %}
 
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('customers.login') }}">Login</a>
-                </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('customers.login') }}">
+                            Login
+                        </a>
+                    </li>
 
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('customers.register') }}">Register</a>
-                </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('customers.register') }}">
+                            Register
+                        </a>
+                    </li>
 
                 {% endif %}
 
