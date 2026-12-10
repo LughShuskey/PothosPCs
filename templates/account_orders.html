@@ -19,45 +19,84 @@
 
             {% for order in orders %}
 
-                <div class="account-order-card">
+                <div class="account-order-card mb-4">
 
-                    <div class="account-order-image">
-                        {% if order.image %}
-                            <img src="{{ url_for('static', filename='images/' ~ order.image) }}"
-                                 alt="{{ order.model_name }}">
-                        {% else %}
-                            <span>No Image</span>
-                        {% endif %}
-                    </div>
-
+                    <!-- ORDER INFORMATION -->
                     <div class="account-order-details">
 
-                        <h5>{{ order.model_name or "Product unavailable" }}</h5>
-
-                        <p class="mb-1">
+                        <h4 class="fw-bold">
                             Order #{{ order.order_ID }}
-                        </p>
+                        </h4>
 
                         <p class="mb-1">
                             Order Date: {{ order.order_date }}
                         </p>
 
                         <p class="mb-1">
-                            Price: ${{ "%.2f"|format(order.unit_price or 0) }}
+                            Payment Method: {{ order.payment_method }}
                         </p>
 
-                        <p class="mb-0">
-                            Payment: {{ order.payment_method }}
+                        <p class="mb-1">
+                            Number of PCs: {{ order.total_quantity }}
                         </p>
+
+                        <h5 class="fw-bold mt-3">
+                            Order Total:
+                            ${{ "%.2f"|format(order.total_price) }}
+                        </h5>
 
                     </div>
 
-                    <div class="account-order-actions">
-                        <a href="{{ url_for('products.pc_details', pc_id=order.pc_ID) }}"
-                           class="btn btn-dark btn-sm">
-                            View PC
-                        </a>
-                    </div>
+                    <hr>
+
+                    <!-- PURCHASED PCS -->
+                    <h5 class="fw-bold mb-3">Items Purchased</h5>
+
+                    {% for pc in order.pcs %}
+
+                        <div class="d-flex flex-column flex-md-row align-items-center gap-3 mb-3">
+
+                            <div class="account-order-image">
+                                {% if pc.image %}
+                                    <img src="{{ url_for('static', filename='images/' ~ pc.image) }}"
+                                         alt="{{ pc.model_name }}">
+                                {% else %}
+                                    <span>No Image</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="account-order-details flex-grow-1">
+
+                                <h5>
+                                    {{ pc.model_name or "Product unavailable" }}
+                                </h5>
+
+                                <p class="mb-1">
+                                    Quantity: {{ pc.quantity }}
+                                </p>
+
+                                <p class="mb-1">
+                                    Unit Price:
+                                    ${{ "%.2f"|format(pc.unit_price or 0) }}
+                                </p>
+
+                                <p class="mb-0">
+                                    Item Total:
+                                    ${{ "%.2f"|format(pc.unit_price * pc.quantity) }}
+                                </p>
+
+                            </div>
+
+                            <div class="account-order-actions">
+                                <a href="{{ url_for('products.pc_details', pc_id=pc.pc_ID) }}"
+                                   class="btn btn-dark btn-sm">
+                                    View PC
+                                </a>
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
 
                 </div>
 

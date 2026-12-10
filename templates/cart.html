@@ -10,7 +10,6 @@
     <div class="row justify-content-center">
         <div class="col-lg-10">
 
-            <!-- CART ITEMS -->
             {% for pc in pcs %}
 
             <div class="cart-item d-flex flex-column flex-md-row gap-4 mb-4">
@@ -29,8 +28,43 @@
                         {{ pc.specs }}
                     </p>
 
+                    <p class="mb-2">
+                        Unit Price:
+                        <strong>${{ "%.2f"|format(pc.price) }}</strong>
+                    </p>
+
+                    <!-- QUANTITY CONTROLS -->
+                    <div class="d-flex align-items-center gap-2 mb-3">
+
+                        <span class="fw-bold">Quantity:</span>
+
+                        <form method="POST"
+                              action="{{ url_for('cart.decrease_quantity', pc_id=pc.pc_ID) }}">
+                            <button type="submit"
+                                    class="btn btn-outline-dark rounded-circle"
+                                    aria-label="Decrease quantity">
+                                &minus;
+                            </button>
+                        </form>
+
+                        <span class="fw-bold px-2">
+                            {{ pc.quantity }}
+                        </span>
+
+                        <form method="POST"
+                              action="{{ url_for('cart.increase_quantity', pc_id=pc.pc_ID) }}">
+                            <button type="submit"
+                                    class="btn btn-outline-dark rounded-circle"
+                                    aria-label="Increase quantity">
+                                +
+                            </button>
+                        </form>
+
+                    </div>
+
                     <p class="fw-bold mb-3">
-                        ${{ "%.2f"|format(pc.price) }}
+                        Item Total:
+                        ${{ "%.2f"|format(pc.price * pc.quantity) }}
                     </p>
 
                     <div class="d-flex flex-wrap justify-content-md-end align-items-center gap-2 mt-auto">

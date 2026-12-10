@@ -166,6 +166,7 @@ def account():
     return render_template("account.html", customer=customer)
 
 
+
 @customers.route("/account/orders")
 def account_orders():
 
@@ -179,7 +180,7 @@ def account_orders():
 
     cursor = connection.cursor(dictionary=True)
 
-    # Retrieve the customer's orders and the PCs purchased
+    # Retrieve the customer's orders and the PCs purchased.
     cursor.execute("""
         SELECT Orders.order_ID,
                Orders.order_date,
@@ -194,12 +195,42 @@ def account_orders():
         WHERE Orders.order_ID = OrderItem.order_ID
         AND OrderItem.pc_ID = PC.pc_ID
         AND Orders.customer_ID = %s
-        ORDER BY Orders.order_date DESC
+        ORDER BY Orders.order_date DESC, Orders.order_ID DESC
     """, (session["customer_id"],))
 
-    orders = cursor.fetchall()
+    rows = cursor.fetchall()
 
     cursor.close()
     connection.close()
 
+    # Group PCs together under their respective orders.
+    orders_by_id = {}
+
+    for row in rows:
+
+        order_id = row["order_ID"]
+
+        if order_id not in orders_by_id:
+            orders_by_id[order_id] = {
+                "order_ID": order_id,
+                "order_date": row["order_date"],
+                "total_price": row["total_price"],
+                "payment_method": row["payment_method"],
+                "pcs": [],
+                "total_quantity": 0
+            }
+
+        orders_by_id[order_id]["pcs"].append({
+            "pc_ID": row["pc_ID"],
+            "model_name": row["model_name"],
+            "image": row["image"],
+            "quantity": row["quantity"],
+            "unit_price": row["unit_price"]
+        })
+
+        orders_by_id[order_id]["total_quantity"] += row["quantity"]
+
+    orders = list(orders_by_id.values())
+
     return render_template("account_orders.html", orders=orders)
+

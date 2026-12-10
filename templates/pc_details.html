@@ -37,6 +37,7 @@
                     </p>
                     {% endif %}
 
+                    
                     <div class="d-flex justify-content-between align-items-center mt-auto pt-3">
 
                         <span class="product-price">
@@ -44,13 +45,57 @@
                         </span>
 
                         <form method="POST"
-                             action="{{ url_for('cart.add_to_cart', pc_id=pc.pc_ID) }}">
+                            action="{{ url_for('cart.add_to_cart', pc_id=pc.pc_ID) }}"
+                            class="d-flex align-items-center gap-2">
+
+                            <!-- QUANTITY SELECTOR -->
+                            <div class="d-flex align-items-center gap-2">
+
+                                <button type="button"
+                                        class="btn btn-outline-dark rounded-circle"
+                                        onclick="changeQuantity(-1)">
+                                    &minus;
+                                </button>
+
+                                <input type="number"
+                                    id="quantity"
+                                    name="quantity"
+                                    value="1"
+                                    min="1"
+                                    class="form-control text-center"
+                                    style="width: 65px;">
+
+                                <button type="button"
+                                        class="btn btn-outline-dark rounded-circle"
+                                        onclick="changeQuantity(1)">
+                                    +
+                                </button>
+
+                            </div>
+
                             <button type="submit" class="btn btn-dark px-4">
-                                + Buy
+                                Add to Cart
                             </button>
+
                         </form>
 
                     </div>
+
+                    <script>
+                        function changeQuantity(amount) {
+                            const quantityInput = document.getElementById("quantity");
+                            let quantity = parseInt(quantityInput.value) || 1;
+
+                            quantity += amount;
+
+                            if (quantity < 1) {
+                                quantity = 1;
+                            }
+
+                            quantityInput.value = quantity;
+                        }
+                    </script>
+
 
                 </div>
 
